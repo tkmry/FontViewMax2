@@ -1,0 +1,17 @@
+.token_usage_history/
+*.exe
+*.pdb
+*.log
+*.tmp
+*.user
+.vs/
+bin/
+obj/
+FontViewMax.png
+preview.png
+preview-*.png
+GitHub-upload-*/
+test.png
+favorites.txt
+.env
+.env.*
