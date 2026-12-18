@@ -4,6 +4,10 @@ Windows 11（x64）にインストールされたフォントを一覧表示し�
 
 **[FontViewMax.exe をダウンロード](https://github.com/tkmry/FontViewMax2/raw/main/FontViewMax.exe)** して起動します。インストールは不要です。
 
+## 実行画面
+
+![FontViewMaxで「noto」に絞り込み、16件のフォントファミリーを3列で比較している画面](assets/screenshot.png)
+
 ## 使い方
 
 - 入力欄が空のときは作成者と著作権を表示します。長い情報は右クリックの「詳細を表示」で確認できます。
@@ -41,7 +45,7 @@ Windows 付属の .NET Framework の C# コンパイラを使用します。プ�
 | --- | --- |
 | [src/](src/) | アプリ本体、フォントの取得、画面描画 |
 | [tests/](tests/) | 自動テスト |
-| [assets/](assets/) | アイコンの SVG 原稿とビルド用 ICO |
+| [assets/](assets/) | アイコンの SVG 原稿、ビルド用 ICO、README 用の実行画面 |
 | [scripts/](scripts/) | アイコン生成スクリプト |
 | `artifacts/` | テスト結果やプレビュー画像（Git 管理外） |
 | `.local/` | ローカルのバックアップや作業用ファイル（Git 管理外） |
