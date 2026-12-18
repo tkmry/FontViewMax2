@@ -7,6 +7,52 @@ using System.Threading.Tasks;
 using System.IO;
 using System.Runtime.InteropServices;
 
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyProduct("FontViewMax2")]
+
+static class NativeLibraries {
+    [DllImport("kernel32.dll",ExactSpelling=true,SetLastError=true)]
+    static extern bool SetDefaultDllDirectories(uint flags);
+
+    internal static void RestrictSearch(){
+        const uint LOAD_LIBRARY_SEARCH_SYSTEM32=0x00000800;
+        if(!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32))
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+    }
+}
+
+class AboutDialog : Form {
+    internal AboutDialog(){
+        var assembly=typeof(App).Assembly;
+        Text="FontViewMax2 のバージョン情報";
+        Font=new Font("Yu Gothic UI",10);
+        StartPosition=FormStartPosition.CenterParent;
+        ShowInTaskbar=false;
+        MinimizeBox=false;
+        AutoScaleMode=AutoScaleMode.Dpi;
+        AutoScaleDimensions=new SizeF(96,96);
+        ClientSize=new Size(640,540);
+        MinimumSize=new Size(360,280);
+        Padding=new Padding(16);
+        BackColor=Color.White;
+        var heading=new Label{Dock=DockStyle.Top,Height=46,Font=new Font("Segoe UI",15,FontStyle.Bold),
+            ForeColor=Color.FromArgb(24,41,65),Text="FontViewMax2   v"+assembly.GetName().Version.ToString(3)};
+        var license=new TextBox{Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,BackColor=Color.White,
+            ScrollBars=ScrollBars.Vertical,AccessibleName="MIT ライセンス",TabStop=true};
+        using(var reader=new StreamReader(assembly.GetManifestResourceStream("LICENSE")))
+            license.Text=reader.ReadToEnd().Replace("\r\n","\n").Replace("\n","\r\n");
+        var footer=new Panel{Dock=DockStyle.Bottom,Height=44};
+        var close=new Button{Text="閉じる",DialogResult=DialogResult.OK,Size=new Size(96,32),
+            Anchor=AnchorStyles.Right|AnchorStyles.Bottom};
+        footer.Controls.Add(close);
+        close.Location=new Point(footer.ClientSize.Width-close.Width,footer.ClientSize.Height-close.Height);
+        Controls.Add(license);Controls.Add(heading);Controls.Add(footer);
+        AcceptButton=CancelButton=close;
+        ActiveControl=close;
+    }
+}
+
 class Grid : Control {
     public event Action<Entry> StarClicked;
     Rectangle Star(Rectangle card){
@@ -215,6 +261,20 @@ class App : Form {
     readonly FilterBox filter=new FilterBox{AccessibleName="フィルタ",Width=240,Anchor=AnchorStyles.Left};
     readonly CheckBox favorites=new CheckBox{Text="お気に入り",AutoSize=true};
     readonly string savePath;
+    internal System.Diagnostics.ProcessStartInfo FavoritesFolderStartInfo(){
+        string folder=Path.GetDirectoryName(savePath);
+        Directory.CreateDirectory(folder);
+        string explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
+        string arguments=File.Exists(savePath)?"/select,\""+savePath+"\"":"\""+folder+"\"";
+        return new System.Diagnostics.ProcessStartInfo(explorer,arguments){UseShellExecute=false};
+    }
+    void OpenFavoritesFolder(object sender,LinkLabelLinkClickedEventArgs args){
+        try{
+            using(var process=System.Diagnostics.Process.Start(FavoritesFolderStartInfo())){}
+        }catch(Exception ex){
+            MessageBox.Show(this,ex.Message,"お気に入りフォルダを開けません");
+        }
+    }
     HashSet<string> saved=new HashSet<string>(StringComparer.Ordinal);
     ILookup<string,Face> families;
     static string Id(Face f){
@@ -298,7 +358,9 @@ class App : Form {
         ClientSize=new Size(1160,740);MinimumSize=new Size(880,490);
         StartPosition=FormStartPosition.CenterScreen;
         using(var g=CreateGraphics())grid=new Grid(g.DpiX/96f){Dock=DockStyle.Fill};
-        var side=new FlowLayoutPanel{Dock=DockStyle.Left,Width=187,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(13,4,0,0),BackColor=Color.FromArgb(24,41,65),ForeColor=Color.White};
+        var sidebar=new Panel{Dock=DockStyle.Left,Width=187,Padding=new Padding(13,4,0,16),
+            BackColor=Color.FromArgb(24,41,65),ForeColor=Color.White};
+        var side=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false};
         var brand=LabelFor("FontViewMax");brand.Font=new Font("Segoe UI",15,FontStyle.Bold);
         side.Controls.AddRange(new Control[]{brand,Heading("表示対象",
             "フォントのインストール範囲で絞り込みます。\n\n"+
@@ -311,7 +373,16 @@ class App : Form {
         if(ShowModes)side.Controls.AddRange(new Control[]{Heading("表示単位",
             "ファミリー別では、同じフォントのスタイルを1枚のカードにまとめます。\nスタイル別では、標準・太字・斜体などを1枚ずつ表示します。"),
             new RadioButton{Text="ファミリー別",Checked=true,AutoSize=true},styles});
-        status.Margin=new Padding(3,26,0,0);status.ForeColor=Color.PaleTurquoise;
+        var folderLink=new LinkLabel{Text="お気に入りフォルダ",Dock=DockStyle.Bottom,AutoSize=true,Padding=new Padding(3,0,0,8),
+            LinkColor=Color.PaleTurquoise,ActiveLinkColor=Color.White,LinkBehavior=LinkBehavior.HoverUnderline};
+        folderLink.LinkClicked+=OpenFavoritesFolder;
+        var about=new LinkLabel{Text="バージョン情報",Dock=DockStyle.Bottom,AutoSize=true,Padding=new Padding(3,0,0,0),
+            LinkColor=Color.PaleTurquoise,ActiveLinkColor=Color.White,LinkBehavior=LinkBehavior.HoverUnderline};
+        about.LinkClicked+=delegate{using(var dialog=new AboutDialog())dialog.ShowDialog(this);};
+        sidebar.Controls.Add(side);
+        sidebar.Controls.Add(folderLink);
+        sidebar.Controls.Add(about);
+        status.Margin=new Padding(3,16,0,0);status.ForeColor=Color.PaleTurquoise;
         side.Controls.Add(status);
         var bar=new TableLayoutPanel{Dock=DockStyle.Top,Height=60,ColumnCount=4,RowCount=1,Padding=new Padding(10,0,10,0),BackColor=Color.White};
         bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -347,7 +418,7 @@ class App : Form {
         search.Controls.Add(new Label{Text="フィルタ",AutoSize=true,Anchor=AnchorStyles.Left},1,0);
         search.Controls.Add(filter,2,0);
         search.Controls.Add(favorites,3,0);
-        Controls.Add(helpTip);Controls.Add(toast);Controls.Add(grid);Controls.Add(search);Controls.Add(bar);Controls.Add(side);
+        Controls.Add(helpTip);Controls.Add(toast);Controls.Add(grid);Controls.Add(search);Controls.Add(bar);Controls.Add(sidebar);
         Deactivate+=delegate{helpTip.Hide();};
         foreach(Control group in new Control[]{side,bar,search})
             foreach(Control control in group.Controls)
@@ -391,6 +462,11 @@ class App : Form {
     }
     [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
     [STAThread] static void Main(){
+        try{NativeLibraries.RestrictSearch();}
+        catch(System.ComponentModel.Win32Exception ex){
+            MessageBox.Show("DLL の検索先を制限できないため、起動を中止します。\n"+ex.Message,"FontViewMax2");
+            return;
+        }
         SetProcessDPIAware();Application.EnableVisualStyles();Application.Run(new App());
     }
 }

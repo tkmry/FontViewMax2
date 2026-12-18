@@ -8,6 +8,10 @@ class Test {
  [System.Runtime.InteropServices.DllImport("user32.dll")]
  static extern IntPtr SendMessage(IntPtr window,int message,IntPtr wParam,IntPtr lParam);
  [STAThread] static void Main(){
+ NativeLibraries.RestrictSearch();
+ var policy=typeof(App).Assembly.GetCustomAttribute<System.Runtime.InteropServices.DefaultDllImportSearchPathsAttribute>();
+ if(policy==null||policy.Paths!=System.Runtime.InteropServices.DllImportSearchPath.System32)
+    throw new Exception("DLL search policy");
  using(var d=new Drawing())
  using(var b=new Bitmap(400,200))
  using(var g=Graphics.FromImage(b)){
@@ -29,8 +33,29 @@ class Test {
  Entry.SelectFonts(simulated,false,true,true).Single().Font.Weight!=700 ||
  Entry.SelectFonts(simulated,true,false,false).Single().Font.User)throw new Exception("filter");
  System.Windows.Forms.Application.EnableVisualStyles();
- string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".txt");
+ using(var process=System.Diagnostics.Process.GetCurrentProcess()){
+    foreach(string dll in new[]{"kernel32.dll","user32.dll","dwrite.dll","d2d1.dll"}){
+       var module=process.Modules.Cast<System.Diagnostics.ProcessModule>()
+           .Single(m=>String.Equals(m.ModuleName,dll,StringComparison.OrdinalIgnoreCase));
+       if(!String.Equals(module.FileName,Path.Combine(Environment.SystemDirectory,dll),StringComparison.OrdinalIgnoreCase))
+          throw new Exception("Unexpected DLL path: "+module.FileName);
+       Console.WriteLine(module.FileName);
+    }
+ }
+ using(var about=new AboutDialog()){
+    var license=about.Controls.OfType<TextBox>().Single();
+    if(!license.ReadOnly||license.Text.Replace("\r\n","\n")!=File.ReadAllText("../LICENSE").Replace("\r\n","\n"))
+       throw new Exception("License text");
+    if(!about.Controls.OfType<Label>().Single().Text.Contains(typeof(App).Assembly.GetName().Version.ToString(3)))
+       throw new Exception("Product version");
+ }
+ string folder=Path.Combine(Path.GetTempPath(),"FontViewMax test "+Guid.NewGuid());
+ string path=Path.Combine(folder,"favorites.txt");
  using(var app=new App(path)){
+ var openFolder=app.FavoritesFolderStartInfo();
+ if(!Directory.Exists(folder)||File.Exists(path)||openFolder.Arguments!="\""+folder+"\""||
+    openFolder.FileName!=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"))
+    throw new Exception("Empty favorites folder");
  var grid=app.Controls.OfType<Grid>().Single();
  using(var panel=new System.Windows.Forms.Panel{Size=app.ClientSize,Font=app.Font}){panel.Controls.AddRange(app.Controls.Cast<System.Windows.Forms.Control>().ToArray()); panel.CreateControl();
  panel.PerformLayout();
@@ -44,7 +69,17 @@ class Test {
  input.Text="The quick brown fox jumps over the lazy dog.";
  grid.Preview(input.Text);
  var button=toolbar.Controls.OfType<Button>().Single();
- var side=panel.Controls.OfType<FlowLayoutPanel>().Single();
+ var sidebar=panel.Controls.OfType<Panel>().Single(p=>p.Dock==DockStyle.Left);
+ var side=sidebar.Controls.OfType<FlowLayoutPanel>().Single();
+ var aboutLink=sidebar.Controls.OfType<LinkLabel>().Single(l=>l.Text=="バージョン情報");
+ var folderLink=sidebar.Controls.OfType<LinkLabel>().Single(l=>l.Text=="お気に入りフォルダ");
+ int originalHeight=panel.Height;
+ foreach(int height in new[]{450,960,originalHeight}){
+    panel.Height=height;
+    if(aboutLink.Bottom!=height-sidebar.Padding.Bottom||folderLink.Bottom!=aboutLink.Top||
+       side.Bottom>folderLink.Top||side.Controls.Cast<Control>().Any(c=>c.Bottom>side.ClientSize.Height))
+       throw new Exception("Sidebar links");
+ }
  var checks=side.Controls.OfType<CheckBox>().ToArray();
  var modes=side.Controls.OfType<RadioButton>().ToArray();
  const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
@@ -100,6 +135,7 @@ class Test {
  };
  star();
  if(first().Stars!=first().Members.Length)throw new Exception("family");
+ if(app.FavoritesFolderStartInfo().Arguments!="/select,\""+path+"\"")throw new Exception("Select favorites.txt");
  toast.Position(250);
  if(!toast.Visible||toast.Top!=8||!toast.Text.Contains("追加"))throw new Exception("toast");
  toast.Position(2400);
@@ -168,6 +204,7 @@ class Test {
  if(entries.First().Stars==0)throw new Exception("reload");
  }
  File.Delete(path);
+ Directory.Delete(folder);
  Console.WriteLine("OK");
  }
  }
