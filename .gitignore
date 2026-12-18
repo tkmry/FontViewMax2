@@ -1,5 +1,8 @@
 .token_usage_history/
+/.local/
+/artifacts/
 *.exe
+!/FontViewMax.exe
 *.pdb
 *.log
 *.tmp

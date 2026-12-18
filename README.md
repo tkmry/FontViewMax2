@@ -1,24 +1,17 @@
 ﻿# FontViewMax
 
-Windows 11 x64 用。FontViewMax.exe を起動します。再ビルドはアプリを閉じて build.bat を実行してください。Windows の .NET Framework 付属 csc.exe を使用します。
+Windows 11（x64）にインストールされたフォントを一覧表示し、好きな文章で書体を見比べられるアプリです。
+
+**[FontViewMax.exe をダウンロード](https://github.com/tkmry/FontViewMax2/raw/main/FontViewMax.exe)** して起動します。インストールは不要です。
+
+## 使い方
 
 - 入力欄が空のときは作成者と著作権を表示します。長い情報は右クリックの「詳細を表示」で確認できます。
 - カードの上段をクリックするとファミリー名、下段をクリックするとフルネーム（未登録時は英語名とスタイル）をコピーします。右クリックで PostScript 名なども選択できます。
 - ファミリー別の括弧内は対象スタイル数です。スタイル別にすると各スタイルを確認できます。切り替えは保存されません。
-- App.cs の ShowModes=true を ShowModes=false にして再ビルドすると、切り替え欄が消え、ファミリー別に固定されます。CardHeight と SampleSize も同じファイルで変更できます。
 - DirectWrite の一覧から合成スタイルを除き、ユーザープロファイル内または HKCU の Fonts にパスが登録されたものをユーザーとしています。アプリ専用フォントや GIMP 独自の登録は対象外です。フォント追加後は再起動してください。
 
-## テスト
-
-PowerShell で以下を実行すると、列挙、絞り込み、描画を確認し、preview.png を生成します。
-
-```powershell
-& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:Test.exe /main:Test App.cs Fonts.cs Drawing.cs Test.cs; if($LASTEXITCODE -eq 0){ .\Test.exe }
-```
-
-ソースコードは MIT ライセンスです。フォントは同梱しません。
-
-## サンプルとお気に入り
+### サンプルとお気に入り
 
 「サンプル」は日本語・英語の例文をランダムに入力します。直前と同じ文は選びません。サンプルテキストはカードの幅に合わせて自動で折り返します。
 
@@ -26,6 +19,37 @@ PowerShell で以下を実行すると、列挙、絞り込み、描画を確認
 
 フィルタ右側の「お気に入り」は起動時にオフです。オンにすると、左の表示対象と検索条件を満たす登録済みフォントだけを表示します。保存先は %LOCALAPPDATA%\FontViewMax\favorites.txt です。
 
+### フィルタ
+
 フィルタは大文字と小文字を区別せず部分一致で検索します。半角スペースで区切ると、すべての語に一致するカードだけを表示します。表示件数はフィルタの左に出ます。フィルタ欄で Esc キーを押すと、検索語をすべて消去します。
 
 ファミリー別では日本語名、英語名、Typographic Family 名を検索します。スタイル別ではスタイル名、フルネーム、PostScript 名も検索します。例えば「Arial Bold」で名前に Arial、スタイルに Bold を含むフォントを探せます。コピーやお気に入りの変更結果は上部に約2秒表示されます。
+
+## 開発
+
+Windows 付属の .NET Framework の C# コンパイラを使用します。プロジェクトのルートで PowerShell を開き、目的に合わせて実行してください。
+
+| コマンド | 内容 |
+| --- | --- |
+| `.\build.bat test` | フォントの列挙、絞り込み、描画などをテストし、`artifacts/` にテスト用実行ファイルとプレビュー画像を生成します。 |
+| `.\build.bat` | ルートの配布用 `FontViewMax.exe` を更新します。実行中のアプリは先に閉じてください。 |
+| `.\scripts\build-icon.ps1` | アイコンを変更したときに、SVG から ICO と確認用の PNG を生成します。 |
+
+### フォルダ構成
+
+| 場所 | 内容 |
+| --- | --- |
+| [src/](src/) | アプリ本体、フォントの取得、画面描画 |
+| [tests/](tests/) | 自動テスト |
+| [assets/](assets/) | アイコンの SVG 原稿とビルド用 ICO |
+| [scripts/](scripts/) | アイコン生成スクリプト |
+| `artifacts/` | テスト結果やプレビュー画像（Git 管理外） |
+| `.local/` | ローカルのバックアップや作業用ファイル（Git 管理外） |
+
+[src/App.cs](src/App.cs) の `ShowModes` を `false` にして再ビルドすると、表示単位がファミリー別に固定されます。カードの高さと文字サイズは同じファイルの `CardHeight` と `SampleSize` で調整できます。
+
+配布版を更新するときは、テストを実行してからビルドし、ソースの変更とルートの `FontViewMax.exe` を一緒にコミットしてください。
+
+## ライセンス
+
+[MIT ライセンス](LICENSE) です。フォントは同梱していません。

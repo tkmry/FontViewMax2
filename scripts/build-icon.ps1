@@ -1,6 +1,9 @@
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName PresentationCore,PresentationFramework,WindowsBase
-[xml]$svg = Get-Content -Raw "$PSScriptRoot/FontViewMax.svg"
+$root = Split-Path -Parent $PSScriptRoot
+$assets = Join-Path $root 'assets'
+$artifacts = [IO.Directory]::CreateDirectory((Join-Path $root 'artifacts')).FullName
+[xml]$svg = Get-Content -Raw "$assets/FontViewMax.svg"
 $extent = [double]$svg.svg.viewBox.Split(" ")[2]
 $sizes = 16,20,24,32,40,48,64,96,128,256
 $frames = @()
@@ -21,7 +24,7 @@ foreach ($n in ($sizes + [int]$svg.svg.width)) {
     $stream = [IO.MemoryStream]::new()
     $encoder.Save($stream)
     if ($n -gt 256) {
-        [IO.File]::WriteAllBytes("$PSScriptRoot/FontViewMax.png",$stream.ToArray())
+        [IO.File]::WriteAllBytes("$artifacts/FontViewMax.png",$stream.ToArray())
     } else {
         $frames += ,$stream.ToArray()
     }
@@ -45,5 +48,5 @@ for ($i=0; $i -lt $sizes.Count; $i++) {
     $offset += $frames[$i].Length
 }
 foreach ($frame in $frames) { $writer.Write([byte[]]$frame) }
-[IO.File]::WriteAllBytes("$PSScriptRoot/FontViewMax.ico",$output.ToArray())
+[IO.File]::WriteAllBytes("$assets/FontViewMax.ico",$output.ToArray())
 $writer.Dispose()
